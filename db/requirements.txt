@@ -1,0 +1,4 @@
+geopandas==1.2.1
+psycopg[binary]==3.3.11
+pyogrio==0.13.0
+requests==2.34.2

@@ -1,0 +1,194 @@
+name: ca-water-tracker
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  soil_db:
+    image: postgis/postgis:17-3.5
+    container_name: soil_db
+    environment:
+      POSTGRES_USER: ${SOIL_DB_USER}
+      POSTGRES_PASSWORD: ${SOIL_DB_PASSWORD}
+      POSTGRES_DB: ${SOIL_DB_NAME}
+    volumes:
+      - soil_db_data:/var/lib/postgresql/data
+    networks:
+      - ca_soil_water_network
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "${SOIL_DB_USER}" -d "${POSTGRES_DB}"']
+      interval: 10s
+      retries: 10
+    logging: *default-logging
+
+  dagster_db:
+    image: postgres:14
+    container_name: dagster_db
+    environment:
+      POSTGRES_USER: ${DAGSTER_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${DAGSTER_POSTGRES_PASSWORD}
+      POSTGRES_DB: ${DAGSTER_POSTGRES_DB}
+    volumes:
+      - soil_dagster_db_data:/var/lib/postgresql/data
+    networks:
+      - ca_soil_water_network
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 10s
+      timeout: 8s
+      retries: 5
+    logging: *default-logging
+
+  soil_influx:
+    image: influxdb:2.10.3
+    container_name: influxdb
+    ports:
+      - "127.0.0.1:3002:8086"
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: ${INFLUXDB_INIT_USERNAME}
+      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUXDB_INIT_PASSWORD}
+      DOCKER_INFLUXDB_INIT_ORG: ${INFLUXDB_ORG}
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUXDB_TOKEN}
+      DOCKER_INFLUXDB_INIT_BUCKET: soil
+      DOCKER_INFLUXDB_INIT_RETENTION: 0s
+    volumes:
+      - ./influx-init.sh:/docker-entrypoint-initdb.d/influx-init.sh
+      - soil_influx_data:/var/lib/influxdb2
+    networks:
+      - ca_soil_water_network
+    healthcheck:
+      test: ["CMD", "influx", "ping"]
+      interval: 15s
+      timeout: 8s
+      retries: 5
+      start_period: 30s
+    logging: *default-logging
+
+  soil_db_init:
+    build:
+      context: ./db
+      dockerfile: Dockerfile
+    environment:
+      PGHOST: soil_db
+      PGUSER: ${SOIL_DB_USER}
+      PGPASSWORD: ${SOIL_DB_PASSWORD}
+      PGDATABASE: ${SOIL_DB_NAME}
+    volumes:
+      - ./data:/data:ro
+    networks:
+      - ca_soil_water_network
+    depends_on:
+      soil_db:
+        condition: service_healthy
+    logging: *default-logging
+
+  soil_pipeline:
+    build:
+      context: ./dagster
+      dockerfile: ./Dockerfile
+    container_name: soil_pipeline
+    image: soil_pipeline_image
+    restart: always
+    environment:
+      DAGSTER_CURRENT_IMAGE: soil_pipeline_image
+      DAGSTER_POSTGRES_USER: ${DAGSTER_POSTGRES_USER}
+      DAGSTER_POSTGRES_PASSWORD: ${DAGSTER_POSTGRES_PASSWORD}
+      DAGSTER_POSTGRES_DB: ${DAGSTER_POSTGRES_DB}
+      DAGSTER_POSTGRES_HOST: dagster_db
+      PGHOST: soil_db
+      PGUSER: ${SOIL_DB_USER}
+      PGPASSWORD: ${SOIL_DB_PASSWORD}
+      PGDATABASE: ${SOIL_DB_NAME}
+      INFLUXDB_URL: http://soil_influx:8086
+      INFLUXDB_ORG: ${INFLUXDB_ORG}
+      INFLUXDB_TOKEN: ${INFLUXDB_TOKEN}
+      INFLUXDB_BUCKET: soil
+    networks:
+      - ca_soil_water_network
+    healthcheck:
+      test: ["CMD", "dagster", "api", "grpc-health-check", "-p", "4267"]
+      interval: 10s
+      timeout: 8s
+      retries: 5
+      start_period: 20s
+    logging: *default-logging
+    depends_on:
+      dagster_db:
+        condition: service_healthy
+      soil_db_init:
+        condition: service_completed_successfully
+
+  dagster_webserver:
+    build:
+      context: ./dagster
+      dockerfile: ./Dockerfile_dagster
+    entrypoint:
+      - dagster-webserver
+      - -h
+      - '0.0.0.0'
+      - -p
+      - '3001'
+      - -w
+      - workspace.yaml
+    container_name: dagster_webserver
+    ports:
+      - '127.0.0.1:3001:3001'
+    environment:
+      DAGSTER_POSTGRES_USER: ${DAGSTER_POSTGRES_USER}
+      DAGSTER_POSTGRES_PASSWORD: ${DAGSTER_POSTGRES_PASSWORD}
+      DAGSTER_POSTGRES_DB: ${DAGSTER_POSTGRES_DB}
+      DAGSTER_POSTGRES_HOST: dagster_db
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /tmp/io_manager_storage:/tmp/io_manager_storage
+    networks:
+      - ca_soil_water_network
+    logging: *default-logging
+    depends_on:
+      dagster_db:
+        condition: service_healthy
+      soil_pipeline:
+        condition: service_healthy
+
+  dagster_daemon:
+    build:
+      context: ./dagster
+      dockerfile: ./Dockerfile_dagster
+    entrypoint:
+      - dagster-daemon
+      - run
+    container_name: dagster_daemon
+    restart: on-failure
+    environment:
+      DAGSTER_POSTGRES_USER: ${DAGSTER_POSTGRES_USER}
+      DAGSTER_POSTGRES_PASSWORD: ${DAGSTER_POSTGRES_PASSWORD}
+      DAGSTER_POSTGRES_DB: ${DAGSTER_POSTGRES_DB}
+      DAGSTER_POSTGRES_HOST: dagster_db
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /tmp/io_manager_storage:/tmp/io_manager_storage
+    networks:
+      - ca_soil_water_network
+    logging: *default-logging
+    depends_on:
+      dagster_db:
+        condition: service_healthy
+      soil_pipeline:
+        condition: service_started
+      soil_influx:
+        condition: service_healthy
+      soil_db:
+        condition: service_healthy
+
+networks:
+  ca_soil_water_network:
+    name: ca_soil_water_network
+
+volumes:
+  soil_db_data:
+  soil_dagster_db_data:
+  soil_influx_data:

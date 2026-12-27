@@ -1,0 +1,5 @@
+load_from:
+  - grpc_server:
+      host: soil_pipeline
+      port: 4267
+      location_name: "soil_pipeline"
