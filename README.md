@@ -1,5 +1,8 @@
 Current plant available tracker for CA using the SCAN sensor network and the Soil Survey Geographic Database from the Natural Resources Conservation Service at the USDA.
 
+Download the database from the USDA portal here: https://www.nrcs.usda.gov/resources/data-and-reports/ssurgo-portal#geoPackage
+
+
 # References
 ## Science & Data
 [1] https://agwater.extension.wisc.edu/articles/diving-deep-into-plant-available-water/\

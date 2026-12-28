@@ -1,6 +1,5 @@
 import os
 import psycopg
-from psycopg.rows import dict_row
 
 def get_conn():
   return psycopg.connect(
@@ -8,8 +7,7 @@ def get_conn():
     dbname=os.getenv("SOIL_DB_NAME"),
     user=os.getenv("SOIL_DB_USER"),
     password=os.getenv("SOIL_DB_PASSWORD"),
-    port=5432,
-    row_factory=dict_row,
+    port=5432
   )
 def create_tables(conn):
   with conn.cursor() as cur:
@@ -20,11 +18,12 @@ def create_tables(conn):
         id                SERIAL PRIMARY KEY,
         geometry          GEOMETRY(MultiPolygon, 4326),
         name              TEXT[],
-        paw_pct           FLOAT,
+        awc_pct           FLOAT,
         pwp_pct           FLOAT,
         depth_in          FLOAT
       )
     """)
+
     cur.execute("""
       CREATE INDEX IF NOT EXISTS soil_polygons_geom
         ON soil_polygons USING gist (geometry);
