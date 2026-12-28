@@ -17,8 +17,10 @@ https://www.nrcs.usda.gov/resources/data-and-reports/soil-survey-geographic-data
 [1] https://dagster.io/docs/deployment/oss/deployment-options/docker\
 [2] https://dagster.io/docs/guides/build/projects/workspaces/workspace-yaml\
 [3] https://dagster.io/docs/deployment/oss/dagster-yaml\
+[4] https://dagster.io/docs/guides/operate/managing-concurrency
 
 ## PostGIS
+[1] https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html
 
 ## Analysis
 [1] https://geopandas.org/en/stable/docs/reference/api/geopandas.list_layers.html#geopandas.list_layers\

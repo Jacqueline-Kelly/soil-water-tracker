@@ -18,7 +18,7 @@ services:
       SOIL_POSTGRES_APP_PASSWORD: ${SOIL_POSTGRES_APP_PASSWORD}
     volumes:
       - soil_db_data:/var/lib/postgresql/data
-      - ./init-user.sh:/docker-entrypoint-initdb.d/init-user.sh:ro
+      - ./init_db.sh:/docker-entrypoint-initdb.d/init_db.sh:ro
     networks:
       - ca_soil_water_network
     healthcheck:

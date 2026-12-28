@@ -7,4 +7,4 @@ RUN pip install -r requirements.txt
 
 COPY init_db.py load_soil.py ./
 
-CMD ["sh", "-c", "python -u init_db.py && python -u load_soil.py"]
+CMD ["sh", "-c", "python -u create_tables.py && python -u load_soil.py"]
