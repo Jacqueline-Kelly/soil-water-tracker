@@ -14,8 +14,11 @@ services:
       POSTGRES_USER: ${SOIL_DB_USER}
       POSTGRES_PASSWORD: ${SOIL_DB_PASSWORD}
       POSTGRES_DB: ${SOIL_DB_NAME}
+      SOIL_POSTGRES_APP_USER: ${SOIL_POSTGRES_APP_USER}
+      SOIL_POSTGRES_APP_PASSWORD: ${SOIL_POSTGRES_APP_PASSWORD}
     volumes:
       - soil_db_data:/var/lib/postgresql/data
+      - ./init-user.sh:/docker-entrypoint-initdb.d/init-user.sh:ro
     networks:
       - ca_soil_water_network
     healthcheck:
@@ -23,6 +26,24 @@ services:
       interval: 10s
       retries: 10
     logging: *default-logging
+
+  soil_db_init:
+    build:
+      context: ./db
+      dockerfile: Dockerfile
+    environment:
+      PGHOST: soil_db
+      PGUSER: ${SOIL_DB_USER}
+      PGPASSWORD: ${SOIL_DB_PASSWORD}
+      PGDATABASE: ${SOIL_DB_NAME}
+    volumes:
+      - ./data:/data:ro
+    networks:
+      - ca_soil_water_network
+    logging: *default-logging
+    depends_on:
+      soil_db:
+        condition: service_healthy
 
   dagster_db:
     image: postgres:14
@@ -66,24 +87,6 @@ services:
       timeout: 8s
       retries: 5
       start_period: 30s
-    logging: *default-logging
-
-  soil_db_init:
-    build:
-      context: ./db
-      dockerfile: Dockerfile
-    environment:
-      PGHOST: soil_db
-      PGUSER: ${SOIL_DB_USER}
-      PGPASSWORD: ${SOIL_DB_PASSWORD}
-      PGDATABASE: ${SOIL_DB_NAME}
-    volumes:
-      - ./data:/data:ro
-    networks:
-      - ca_soil_water_network
-    depends_on:
-      soil_db:
-        condition: service_healthy
     logging: *default-logging
 
   soil_pipeline:
