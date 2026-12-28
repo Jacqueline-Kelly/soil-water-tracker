@@ -1,0 +1,6 @@
+dagster==1.13.24
+dagster-docker==0.29.24
+dagster-postgres==0.29.24
+psycopg[binary,pool]==3.2.9
+influxdb-client==1.44.0
+requests==2.34.2

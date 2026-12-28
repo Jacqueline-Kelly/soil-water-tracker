@@ -1,10 +1,6 @@
 FROM python:3.11-slim
 
-RUN pip install \
-    dagster \
-    dagster-postgres \
-    dagster-docker
-
+RUN pip install -r requirements.txt
 
 WORKDIR /opt/dagster/app
 COPY pipeline/ /opt/dagster/app
