@@ -1,9 +1,27 @@
-Current plant available tracker for CA using the SCAN sensor network and the Soil Survey Geographic Database from the Natural Resources Conservation Service at the USDA.
+# Plant Available Water Tracker
+Current plant available water tracker for CA using the SCAN sensor network and the Soil Survey Geographic Database from the Natural Resources Conservation Service at the USDA.
 
-Download the database from the USDA portal here: https://www.nrcs.usda.gov/resources/data-and-reports/ssurgo-portal#geoPackage
+## To Setup
+### SSURGO Dataset
+Download the SSURGO CA database (SSURGO_CA) from the USDA portal here:
+https://www.nrcs.usda.gov/resources/data-and-reports/ssurgo-portal#geoPackage
+
+Move the file to the ./data folder and unzip.
+
+A direct link to the current version of the dataset is here:
+https://nrcs.app.box.com/s/w0gtf7ooxqfcd0cgfht5zprcmc8qvu0i/file/2512116805955
+
+## Running the App
+From the project root, run
+
+docker compose up --build -d
+
+## Using the API
+
 
 ### Further Tasks
-1. Record modified sensor values and track quality control using the qc flag.
+1. Record modified sensor values and track quality control status using the qc flag.
+2. Seeding Influx with data from a start date set in the environment, and initializing the date in the stations database to the most recent value of the seed data
 
 # References
 ## Science & Data
