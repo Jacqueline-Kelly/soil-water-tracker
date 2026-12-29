@@ -74,7 +74,7 @@ services:
       DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUXDB_INIT_PASSWORD}
       DOCKER_INFLUXDB_INIT_ORG: ${INFLUXDB_ORG}
       DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUXDB_TOKEN}
-      DOCKER_INFLUXDB_INIT_BUCKET: soil
+      DOCKER_INFLUXDB_INIT_BUCKET: ${INFLUXDB_BUCKET}
       DOCKER_INFLUXDB_INIT_RETENTION: 0s
     volumes:
       - soil_influx_data:/var/lib/influxdb2
@@ -107,7 +107,7 @@ services:
       INFLUXDB_URL: http://soil_influx:8086
       INFLUXDB_ORG: ${INFLUXDB_ORG}
       INFLUXDB_TOKEN: ${INFLUXDB_TOKEN}
-      INFLUXDB_BUCKET: soil
+      INFLUXDB_BUCKET: ${INFLUXDB_BUCKET}
     networks:
       - ca_soil_water_network
     healthcheck:
@@ -181,6 +181,26 @@ services:
         condition: service_healthy
       soil_db:
         condition: service_healthy
+
+  server:
+    build: ./server
+    environment:
+      SOIL_DB_HOST: soil_db
+      SOIL_DB_PORT: 5432
+      SOIL_DB_NAME: ${SOIL_DB_NAME}
+      SOIL_POSTGRES_SERVER_USER: ${SOIL_POSTGRES_SERVER_USER}
+      SOIL_POSTGRES_SERVER_PASSWORD: ${SOIL_POSTGRES_SERVER_PASSWORD}
+      INFLUXDB_HOST: http://soil_influx:8086
+      INFLUXDB_ORG: ${INFLUXDB_ORG}
+      INFLUXDB_BUCKET: ${INFLUXDB_BUCKET}
+      INFLUXDB_TOKEN: ${INFLUXDB_TOKEN}
+    ports:
+      - "127.0.0.1:8085:8080"
+    networks:
+      - ca_soil_water_network
+    depends_on:
+      - soil_db
+      - soil_influx
 
 networks:
   ca_soil_water_network:
