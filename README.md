@@ -1,5 +1,5 @@
 # Plant Available Water Tracker
-Current plant available water tracker for CA using the SCAN sensor network and the Soil Survey Geographic Database from the Natural Resources Conservation Service at the USDA.
+Current plant available water tracker for CA using the SCAN & SNOTEL sensor network and the Soil Survey Geographic Database from the Natural Resources Conservation Service at the USDA.
 
 ## To Setup
 ### SSURGO Dataset
