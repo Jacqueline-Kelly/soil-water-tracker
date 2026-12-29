@@ -21,6 +21,7 @@ https://www.nrcs.usda.gov/resources/data-and-reports/soil-survey-geographic-data
 2. https://dagster.io/docs/guides/build/projects/workspaces/workspace-yaml
 3. https://dagster.io/docs/deployment/oss/dagster-yaml
 4. https://dagster.io/docs/guides/operate/managing-concurrency
+5. https://github.com/CHART-Scope/CHART/pull/241
 
 ## PostGIS
 1. https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html

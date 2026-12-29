@@ -34,11 +34,11 @@ class ServiceAPIResource(ConfigurableResource):
       self,
       begin_date: str,
       end_date: str,
+      state: str = 'CA',
       element: str = "SMS",
       networks: tuple = ("SCAN", "SNTL"),
-      state: str = 'CA',
       duration: str = "HOURLY",
-      height_depth: int = 20,
+      # height_depth: int = 20,
       return_flags: bool = True
   ) -> list[dict]:
     station_triplets = ",".join(f"*:{state}:{network}" for network in networks)
@@ -58,12 +58,18 @@ class ServiceAPIResource(ConfigurableResource):
 
   def get_stations(
       self,
-      networks: tuple = ("SCAN", "SNTL"),
       state: str = "CA",
+      networks: tuple = ("SCAN", "SNTL"),
+      element: str = "SMS",
+      durations: tuple = ("HOURLY",)
   ) -> list[dict]:
     station_triplets = ",".join(f"*:{state}:{network}" for network in networks)
+    elements = f"{element}:*"
+    durations_ = ",".join((durations))
     params = {
       "stationTriplets": station_triplets,
+      "elements": elements,
+      "durations": durations_,
       "returnStationElements": "true",
       "activeOnly": "true",
     }
@@ -71,7 +77,7 @@ class ServiceAPIResource(ConfigurableResource):
     res.raise_for_status()
     return res.json()
 
-class InfluxResource(ConfigurableResource):
+class InfluxDBResource(ConfigurableResource):
   url: str
   token: str
   org: str

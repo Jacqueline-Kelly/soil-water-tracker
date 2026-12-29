@@ -1,0 +1,14 @@
+\getenv server_user SOIL_POSTGRES_SERVER_USER
+\getenv server_password SOIL_POSTGRES_SERVER_PASSWORD
+\getenv dagster_user SOIL_POSTGRES_DAGSTER_USER
+\getenv dagster_password SOIL_POSTGRES_DAGSTER_PASSWORD
+
+CREATE USER :"server_user" WITH PASSWORD :'server_password';
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT SELECT ON TABLES TO :"server_user";
+
+CREATE USER :"dagster_user" WITH PASSWORD :'dagster_password';
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE ON TABLES TO :"dagster_user";
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT USAGE ON SEQUENCES TO :"dagster_user";

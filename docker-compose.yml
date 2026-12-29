@@ -9,20 +9,21 @@ x-logging: &default-logging
 services:
   soil_db:
     image: postgis/postgis:17-3.5
-    container_name: soil_db
     environment:
       POSTGRES_USER: ${SOIL_DB_USER}
       POSTGRES_PASSWORD: ${SOIL_DB_PASSWORD}
       POSTGRES_DB: ${SOIL_DB_NAME}
-      SOIL_POSTGRES_APP_USER: ${SOIL_POSTGRES_APP_USER}
-      SOIL_POSTGRES_APP_PASSWORD: ${SOIL_POSTGRES_APP_PASSWORD}
+      SOIL_POSTGRES_SERVER_USER: ${SOIL_POSTGRES_SERVER_USER}
+      SOIL_POSTGRES_SERVER_PASSWORD: ${SOIL_POSTGRES_SERVER_PASSWORD}
+      SOIL_POSTGRES_DAGSTER_USER: ${SOIL_POSTGRES_DAGSTER_USER}
+      SOIL_POSTGRES_DAGSTER_PASSWORD: ${SOIL_POSTGRES_DAGSTER_PASSWORD}
     volumes:
       - soil_db_data:/var/lib/postgresql/data
-      - ./init_db.sh:/docker-entrypoint-initdb.d/init_db.sh:ro
+      - ./db/init_db.sql:/docker-entrypoint-initdb.d/init_db.sql:ro
     networks:
       - ca_soil_water_network
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "${SOIL_DB_USER}" -d "${POSTGRES_DB}"']
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "${SOIL_DB_USER}" -d "${SOIL_DB_NAME}"']
       interval: 10s
       retries: 10
     logging: *default-logging
@@ -32,10 +33,11 @@ services:
       context: ./db
       dockerfile: Dockerfile
     environment:
-      PGHOST: soil_db
-      PGUSER: ${SOIL_DB_USER}
-      PGPASSWORD: ${SOIL_DB_PASSWORD}
-      PGDATABASE: ${SOIL_DB_NAME}
+      SOIL_DB_HOST: soil_db
+      SOIL_DB_NAME: ${SOIL_DB_NAME}
+      SOIL_DB_USER: ${SOIL_DB_USER}
+      SOIL_DB_PASSWORD: ${SOIL_DB_PASSWORD}
+      SOIL_GDB: /data/gSSURGO_CA.gdb
     volumes:
       - ./data:/data:ro
     networks:
@@ -47,7 +49,6 @@ services:
 
   dagster_db:
     image: postgres:14
-    container_name: dagster_db
     environment:
       POSTGRES_USER: ${DAGSTER_POSTGRES_USER}
       POSTGRES_PASSWORD: ${DAGSTER_POSTGRES_PASSWORD}
@@ -65,7 +66,6 @@ services:
 
   soil_influx:
     image: influxdb:2.10.3
-    container_name: influxdb
     ports:
       - "127.0.0.1:3002:8086"
     environment:
@@ -77,7 +77,6 @@ services:
       DOCKER_INFLUXDB_INIT_BUCKET: soil
       DOCKER_INFLUXDB_INIT_RETENTION: 0s
     volumes:
-      - ./influx-init.sh:/docker-entrypoint-initdb.d/influx-init.sh
       - soil_influx_data:/var/lib/influxdb2
     networks:
       - ca_soil_water_network
@@ -93,19 +92,18 @@ services:
     build:
       context: ./dagster
       dockerfile: ./Dockerfile
-    container_name: soil_pipeline
     image: soil_pipeline_image
     restart: always
     environment:
-      DAGSTER_CURRENT_IMAGE: soil_pipeline_image
       DAGSTER_POSTGRES_USER: ${DAGSTER_POSTGRES_USER}
       DAGSTER_POSTGRES_PASSWORD: ${DAGSTER_POSTGRES_PASSWORD}
       DAGSTER_POSTGRES_DB: ${DAGSTER_POSTGRES_DB}
       DAGSTER_POSTGRES_HOST: dagster_db
-      PGHOST: soil_db
-      PGUSER: ${SOIL_DB_USER}
-      PGPASSWORD: ${SOIL_DB_PASSWORD}
-      PGDATABASE: ${SOIL_DB_NAME}
+      SOIL_DB_HOST: soil_db
+      SENSOR_POSTGRES_PORT: 5432
+      SOIL_DB_NAME: ${SOIL_DB_NAME}
+      SOIL_POSTGRES_DAGSTER_USER: ${SOIL_POSTGRES_DAGSTER_USER}
+      SOIL_POSTGRES_DAGSTER_PASSWORD: ${SOIL_POSTGRES_DAGSTER_PASSWORD}
       INFLUXDB_URL: http://soil_influx:8086
       INFLUXDB_ORG: ${INFLUXDB_ORG}
       INFLUXDB_TOKEN: ${INFLUXDB_TOKEN}
@@ -124,6 +122,8 @@ services:
         condition: service_healthy
       soil_db_init:
         condition: service_completed_successfully
+      soil_influx:
+        condition: service_healthy
 
   dagster_webserver:
     build:
@@ -137,7 +137,6 @@ services:
       - '3001'
       - -w
       - workspace.yaml
-    container_name: dagster_webserver
     ports:
       - '127.0.0.1:3001:3001'
     environment:
@@ -145,9 +144,6 @@ services:
       DAGSTER_POSTGRES_PASSWORD: ${DAGSTER_POSTGRES_PASSWORD}
       DAGSTER_POSTGRES_DB: ${DAGSTER_POSTGRES_DB}
       DAGSTER_POSTGRES_HOST: dagster_db
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - /tmp/io_manager_storage:/tmp/io_manager_storage
     networks:
       - ca_soil_water_network
     logging: *default-logging
@@ -164,7 +160,6 @@ services:
     entrypoint:
       - dagster-daemon
       - run
-    container_name: dagster_daemon
     restart: on-failure
     environment:
       DAGSTER_POSTGRES_USER: ${DAGSTER_POSTGRES_USER}

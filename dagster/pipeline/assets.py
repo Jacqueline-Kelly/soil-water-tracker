@@ -4,7 +4,11 @@ from dagster import (
   AssetExecutionContext,
 )
 from influxdb_client import Point
-from .resources import PostgresResource, ServiceAPIResource, InfluxResource
+from .resources import (
+  PostgresResource,
+  ServiceAPIResource,
+  InfluxDBResource
+)
 
 MAX_DEPTH_IN = 20
 PST = timezone(timedelta(hours=-8))
@@ -29,6 +33,7 @@ def stations(context: AssetExecutionContext, service_api: ServiceAPIResource, po
       "longitude": station["longitude"],
       "probe_depths": depths,
     })
+  context.log.info(f"Returned {len(all_stations)} stations from search.")
 
   with postgres.get_conn() as conn:
     with conn.cursor() as cur:
@@ -65,7 +70,7 @@ def sensors(context: AssetExecutionContext,
             stations: list[dict],
             service_api: ServiceAPIResource,
             postgres: PostgresResource,
-            influxdb: InfluxResource
+            influxdb: InfluxDBResource
           ) -> None:
   tracked = {s["triplet"] for s in stations}
   sensor_data = service_api.get_awdb_data(begin_date="-24", end_date=0)
@@ -127,6 +132,8 @@ def sensors(context: AssetExecutionContext,
           AND state = %(state)s
           AND network_code = %(network)s
       """, updates)
+
+  context.log.info("Finished")
 
 # get the current sensor readings on the hourly duration for the SCAN & SNTL networks in CA
 # look up the station using the external station id
