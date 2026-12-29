@@ -1,4 +1,3 @@
-# https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/
 from dagster import ConfigurableResource
 import psycopg
 from psycopg.rows import dict_row
@@ -28,7 +27,6 @@ class PostgresResource(ConfigurableResource):
 class ServiceAPIResource(ConfigurableResource):
   service_url: str = "https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1"
   service: str = "awdb"
-  # config: dict = { "sensor_depths": [2, 4, 8, 20] }
 
   def get_awdb_data(
       self,
@@ -38,11 +36,9 @@ class ServiceAPIResource(ConfigurableResource):
       element: str = "SMS",
       networks: tuple = ("SCAN", "SNTL"),
       duration: str = "HOURLY",
-      # height_depth: int = 20,
       return_flags: bool = True
   ) -> list[dict]:
     station_triplets = ",".join(f"*:{state}:{network}" for network in networks)
-    # elements = ",".join([f"{element}:-{depth}" for depth in self.config["sensor_depths"] if depth <= height_depth])
     elements = f"{element}:*"
     params = {
       "beginDate": begin_date,

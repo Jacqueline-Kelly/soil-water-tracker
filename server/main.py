@@ -78,6 +78,7 @@ def get_history(triplet: str, begin_date: date, end_date: date, conn=Depends(get
   depths_by_time = {}
   for table in influx.query_api().query(flux):
     for record in table.records:
+      print(f"record: {record}", flush=True)
       time = record.get_time()
 
       if time not in depths_by_time:
@@ -125,10 +126,10 @@ def get_station(triplet: str, conn=Depends(get_conn)):
 
 @app.get("/stations")
 def get_stations_in_bbox(
-  min_lon: float,
-  min_lat: float,
-  max_lon: float,
-  max_lat: float,
+  min_lon: float = -124.409591,
+  min_lat: float = 32.534156,
+  max_lon: float = -114.131211,
+  max_lat: float = 42.009518,
   conn=Depends(get_conn),
 ):
   if not (-180 <= min_lon < max_lon <= 180 and -90 <= min_lat < max_lat <= 90):
@@ -138,7 +139,9 @@ def get_stations_in_bbox(
     )
 
   sql = """
-    SELECT s.external_station_id,
+    SELECT
+      CONCAT_WS(':', external_station_id, state, network_code) AS triplet,
+      s.external_station_id,
       s.state,
       s.network_code,
       s.name,

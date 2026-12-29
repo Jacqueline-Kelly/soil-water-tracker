@@ -21,7 +21,7 @@ CM_TO_INCHES = 1 / 2.54
 def build_soil_values() -> gpd.GeoDataFrame:
   """
   Creates a weighted average of each map units available water content (AWC) and permanent wilting point (PWP)
-  for the top 20 inches of the soil profile across the units' components.
+  for up to the top 20 inches of the soil profile across the units' components.
   """
   components = gpd.read_file(GDB_PATH, layer="component", columns=["mukey", "cokey", "comppct_r", "compname"])
   horizons = gpd.read_file(GDB_PATH, layer="chorizon", columns=["cokey", "hzdept_r", "hzdepb_r", "wfifteenbar_r", "awc_r"])
@@ -108,28 +108,3 @@ if __name__ == "__main__":
         print("Soil already loaded.")
       else:
         load_soil(conn)
-
-
-# load_soil()
-
-# layers = gpd.list_layers(gdb_path)
-
-# # for r, d in layers.iterrows():
-# #   print(f"{r}")
-# #   print(f"{d}\n")
-
-# # select the layers -> MUpolygon only needs geometry, mukey; component -> mukey, comppct_r, comp_name, cokey
-# # join mupolygon to component on mukey, where comppct_r is highest
-
-# import pyogrio; help(pyogrio.read_dataframe)
-# chorizon = gpd.read_file(gdb_path, layer="chorizon")
-# mapunit = gpd.read_file(gdb_path, layer="mapunit")
-# component = gpd.read_file(gdb_path, layer="component")
-# MUPOLYGON = gpd.read_file(gdb_path, layer="MUPOLYGON")
-# chorizon.to_csv("chorizon.csv", index=False)
-# mapunit.to_csv("mapunit.csv", index=False)
-# component.to_csv("component.csv", index=False)
-# MUPOLYGON.to_csv("MUPOLYGON.csv", index=False)
-# for r, d in layers.iterrows():
-#   print(f"{r}")
-#   print(f"{d}\n")

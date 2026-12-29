@@ -12,11 +12,16 @@ from .resources import (
 
 MAX_DEPTH_IN = 20
 PST = timezone(timedelta(hours=-8))
+STATE = 'CA'
+LOOKBACK_PERIOD = '-24'
 
+# This asset retrieve the latest set of stations for the SCAN and SNOTEL networks. These networks will not change often.
+# On an initial run, when the database is emtpy, this asset seeds the stations table and creates the linkings to soil polygons
+# If a new station is brought online in the future, this asset will catch it and insert it to the database.
 @asset
 def stations(context: AssetExecutionContext, service_api: ServiceAPIResource, postgres: PostgresResource) -> list[dict]:
   all_stations = []
-  for station in service_api.get_stations():
+  for station in service_api.get_stations(state=STATE):
     station_elements = [s for s in station.get("stationElements", []) if (s["durationName"] == "HOURLY") and (s["elementCode"] == "SMS")]
     depths = sorted({abs(int(element["heightDepth"])) for element in station_elements if abs(int(element["heightDepth"])) <= MAX_DEPTH_IN})
     if not depths:
@@ -37,7 +42,7 @@ def stations(context: AssetExecutionContext, service_api: ServiceAPIResource, po
 
   with postgres.get_conn() as conn:
     with conn.cursor() as cur:
-      cur.execute("SELECT external_station_id, network_code FROM stations WHERE state = 'CA'")
+      cur.execute("SELECT external_station_id, network_code FROM stations WHERE state = %s", [STATE])
       existing_stations = { (row["external_station_id"], row["network_code"]) for row in cur.fetchall() }
       new_stations = [s for s in all_stations if (s["external_station_id"], s["network_code"]) not in existing_stations]
 
@@ -65,6 +70,11 @@ def stations(context: AssetExecutionContext, service_api: ServiceAPIResource, po
   context.log.info(f"Found {len(new_stations)} new stations.")
   return all_stations
 
+# This asset queries all available data from the lookback period to now for stations in the SCAN & SNOTEL networks
+# The values are stored in influx using station triplet & probe depth as the tags
+# Both the SNOTEL and SCAN networks report in PST year round. Influx stores times in UTC
+# The station is updated in the postgis table with the last sms point reported & its time for any of the probe depths,
+#   if one is greater than the currently stored last recorded time.
 @asset
 def sensors(context: AssetExecutionContext,
             stations: list[dict],
@@ -72,8 +82,8 @@ def sensors(context: AssetExecutionContext,
             postgres: PostgresResource,
             influxdb: InfluxDBResource
           ) -> None:
-  tracked = {s["triplet"] for s in stations}
-  sensor_data = service_api.get_awdb_data(begin_date="-24", end_date=0)
+  tracked = { s["triplet"] for s in stations }
+  sensor_data = service_api.get_awdb_data(begin_date=LOOKBACK_PERIOD, end_date=0)
 
   points = []
   updates = []
@@ -131,16 +141,7 @@ def sensors(context: AssetExecutionContext,
         WHERE external_station_id = %(station_id)s
           AND state = %(state)s
           AND network_code = %(network)s
+          AND last_reading_at IS NULL OR last_reading_at <= %(last_reading_at)s
       """, updates)
 
   context.log.info("Finished")
-
-# get the current sensor readings on the hourly duration for the SCAN & SNTL networks in CA
-# look up the station using the external station id
-# for those that DONT have a station entry
-#    create the stations entry
-#    find the polygon which overlaps the sensor point & create station_soil_polygon entry
-# look up the station x soil polygon relationship
-# load the SMS values to influx
-# calculate the current paw
-# update the station table with the last reading at and last sms value
