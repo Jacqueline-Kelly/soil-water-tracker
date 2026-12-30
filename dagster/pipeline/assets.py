@@ -47,25 +47,22 @@ def stations(context: AssetExecutionContext, service_api: ServiceAPIResource, po
       new_stations = [s for s in all_stations if (s["external_station_id"], s["network_code"]) not in existing_stations]
 
       cur.executemany("""
-        INSERT INTO stations (external_station_id, state, network_code, name, elevation_ft, probe_depths, geometry)
-        VALUES (
-          %(external_station_id)s, %(state)s, %(network_code)s, %(name)s, %(elevation_ft)s, %(probe_depths)s,
-          ST_SetSRID(ST_MakePoint(%(longitude)s, %(latitude)s), 4326)
-        )
-        ON CONFLICT (state, external_station_id, network_code) DO NOTHING;
+        INSERT INTO stations (external_station_id, state, network_code, name, elevation_ft, probe_depths, geometry, soil_polygon_id)
+        SELECT
+          %(external_station_id)s,
+          %(state)s,
+          %(network_code)s,
+          %(name)s,
+          %(elevation_ft)s,
+          %(probe_depths)s,
+          ST_SetSRID(ST_MakePoint(%(longitude)s, %(latitude)s), 4326),
+          sp.id
+        FROM soil_polygons sp
+        WHERE ST_Contains(sp.geometry, ST_SetSRID(ST_MakePoint(%(longitude)s, %(latitude)s), 4326))
+        ORDER BY sp.id
+        LIMIT 1
+        ON CONFLICT (external_station_id, state, network_code) DO NOTHING;
       """, new_stations)
-
-      cur.execute("""
-        INSERT INTO station_soil_polygon (station_id, soil_polygon_id)
-        SELECT DISTINCT ON (s.id) s.id, p.id
-        FROM stations s
-        JOIN soil_polygons p ON ST_Intersects(p.geometry, s.geometry)
-        WHERE NOT EXISTS (
-          SELECT 1 FROM station_soil_polygon ssp WHERE ssp.station_id = s.id
-        )
-        ORDER BY s.id, p.id
-        ON CONFLICT (station_id) DO NOTHING;
-      """)
 
   context.log.info(f"Found {len(new_stations)} new stations.")
   return all_stations

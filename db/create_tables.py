@@ -27,6 +27,11 @@ def create_tables(conn):
     """)
 
     cur.execute("""
+      CREATE INDEX IF NOT EXISTS soil_polygons_geom
+        ON soil_polygons USING gist (geometry);
+    """)
+
+    cur.execute("""
       CREATE TABLE IF NOT EXISTS sensor_networks (
         name              VARCHAR(32) PRIMARY KEY
       )
@@ -38,13 +43,9 @@ def create_tables(conn):
     """)
 
     cur.execute("""
-      CREATE INDEX IF NOT EXISTS soil_polygons_geom
-        ON soil_polygons USING gist (geometry);
-    """)
-
-    cur.execute("""
       CREATE TABLE IF NOT EXISTS stations (
         id                        SERIAL PRIMARY KEY,
+        soil_polygon_id           INTEGER REFERENCES soil_polygons(id),
         state                     VARCHAR(2) NOT NULL DEFAULT 'CA',
         external_station_id       VARCHAR(32) NOT NULL,
         network_code              VARCHAR(32) NOT NULL REFERENCES sensor_networks(name),
@@ -56,13 +57,6 @@ def create_tables(conn):
         last_reading_at           TIMESTAMPTZ,
         entry_created_at          TIMESTAMPTZ DEFAULT NOW(),
         CONSTRAINT unique_triplet UNIQUE (state, external_station_id, network_code)
-      );
-    """)
-
-    cur.execute("""
-      CREATE TABLE IF NOT EXISTS station_soil_polygon (
-        station_id                INTEGER PRIMARY KEY REFERENCES stations,
-        soil_polygon_id           INTEGER NOT NULL REFERENCES soil_polygons
       );
     """)
 

@@ -2,7 +2,7 @@ import os
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException
 from influxdb_client import InfluxDBClient
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
@@ -55,8 +55,7 @@ def get_history(triplet: str, begin_date: date, end_date: date, conn=Depends(get
   sql = """
     SELECT p.pwp_pct, p.awc_pct
     FROM stations s
-    JOIN station_soil_polygon sp ON sp.station_id = s.id
-    JOIN soil_polygons p ON p.id = sp.soil_polygon_id
+    JOIN soil_polygons p ON p.id = s.soil_polygon_id
     WHERE s.external_station_id = %s
       AND s.state = %s
       AND s.network_code = %s
@@ -78,9 +77,7 @@ def get_history(triplet: str, begin_date: date, end_date: date, conn=Depends(get
   depths_by_time = {}
   for table in influx.query_api().query(flux):
     for record in table.records:
-      print(f"record: {record}", flush=True)
       time = record.get_time()
-
       if time not in depths_by_time:
         depths_by_time[time] = {}
 
@@ -99,7 +96,6 @@ def get_history(triplet: str, begin_date: date, end_date: date, conn=Depends(get
 
 @app.get("/stations/{triplet}")
 def get_station(triplet: str, conn=Depends(get_conn)):
-  external_station_id, state, network_code = triplet.split(":")
   try:
     external_station_id, state, network_code = triplet.split(":")
   except ValueError:
@@ -111,8 +107,7 @@ def get_station(triplet: str, conn=Depends(get_conn)):
       s.last_sms,
       (s.last_sms - p.pwp_pct) / NULLIF(p.awc_pct, 0) * 100 AS paw_pct
     FROM stations s
-    JOIN station_soil_polygon sp ON sp.station_id = s.id
-    JOIN soil_polygons p ON p.id = sp.soil_polygon_id
+    JOIN soil_polygons p ON p.id = s.soil_polygon_id
     WHERE s.external_station_id = %s
       AND s.state = %s
       AND s.network_code = %s
@@ -140,7 +135,7 @@ def get_stations_in_bbox(
 
   sql = """
     SELECT
-      CONCAT_WS(':', external_station_id, state, network_code) AS triplet,
+      CONCAT_WS(':', s.external_station_id, s.state, s.network_code) AS triplet,
       s.external_station_id,
       s.state,
       s.network_code,
@@ -151,8 +146,7 @@ def get_stations_in_bbox(
       s.last_sms,
       (s.last_sms - p.pwp_pct) / NULLIF(p.awc_pct, 0) * 100 AS paw_pct
     FROM stations s
-    JOIN station_soil_polygon sp ON sp.station_id = s.id
-    JOIN soil_polygons p ON p.id = sp.soil_polygon_id
+    JOIN soil_polygons p ON p.id = s.soil_polygon_id
     WHERE ST_Intersects(s.geometry, ST_MakeEnvelope(%s, %s, %s, %s, 4326))
   """
   return conn.execute(sql, (min_lon, min_lat, max_lon, max_lat)).fetchall()
