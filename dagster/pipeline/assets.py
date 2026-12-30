@@ -138,7 +138,7 @@ def sensors(context: AssetExecutionContext,
         WHERE external_station_id = %(station_id)s
           AND state = %(state)s
           AND network_code = %(network)s
-          AND last_reading_at IS NULL OR last_reading_at <= %(last_reading_at)s
+          AND last_reading_at IS NULL OR last_reading_at < %(last_reading_at)s
       """, updates)
 
-  context.log.info("Finished")
+  context.log.info(f"Uploaded {len(points)} readings to influx.")

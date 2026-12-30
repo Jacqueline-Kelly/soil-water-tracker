@@ -124,10 +124,12 @@ GET http://localhost:3003/stations/2237:CA:SCAN/history?begin_date=2026-12-24&en
 ```
 
 ### Further Work
-1. Record modified sensor values and track quality control status using the qc flag.
-2. Seeding Influx with data sensors data
-3. Initializing the last recorded values  in the stations database to the most recent value of the seed data
-4. Develop frontend map that shows real-time plant water values at sensor locations that updates with new sms values
+1. Record modified sensor values and track quality control status updates using the qc flag.
+2. Seeding Influx with sensors data.
+3. Initializing the last recorded values in the stations database to the most recent value of the seed data
+4. Develop frontend map that shows real-time plant water values at sensor locations that updates with new sms values.
+5. Store versioned values when revisions occur instead of overwriting in influx.
+
 
 # References
 ## Science & Data
